@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>海龟汤</title>
+<meta name="description" content="挑一道海龟汤，向主持人提问，把汤底还原出来。">
+<meta name="theme-color" content="#f6f3ed">
+<link rel="icon" href="favicon.ico">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">海龟汤生成器</div>
+    <nav class="tabs">
+      <button class="tab is-active" data-view="deck">题库</button>
+      <button class="tab" data-view="game" disabled>对局</button>
+      <button class="tab" data-view="about">说明</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="view-deck" class="view is-active">
+      <div class="searchbar">
+        <input id="search" type="text" autocomplete="off" spellcheck="false"
+               placeholder="搜索标题、标签或汤面" aria-label="搜索题目">
+        <button type="button" id="search-clear" class="search-clear" hidden>清空</button>
+      </div>
+      <p id="deck-count" class="deck-count"></p>
+      <div id="deck-grid" class="deck-grid"></div>
+
+      <details class="import" id="import-panel" hidden>
+        <summary>导入一道自己写的题</summary>
+        <textarea id="import-text" spellcheck="false" placeholder='粘贴一段题目 JSON，例如 {"title":"…","soup_surface":"…","soup_bottom":"…","key_clues":[{"text":"…"}]}'></textarea>
+        <div class="import-actions">
+          <button id="import-btn" class="btn" type="button">导入并开始</button>
+          <span id="import-msg" class="msg"></span>
+        </div>
+      </details>
+    </section>
+
+    <section id="view-game" class="view">
+      <div class="game">
+        <aside class="stage">
+          <div class="cover" id="cover">
+            <button type="button" class="cover-diff" id="game-diff" title="查看难度说明">清汤</button>
+          </div>
+          <div class="meta">
+            <h2 id="game-title"></h2>
+            <div class="badges">
+              <span class="badge ghost" id="game-tags"></span>
+            </div>
+            <div class="progress">
+              <div class="bar"><i id="progress-fill"></i></div>
+              <span id="progress-text">线索 0/4</span>
+            </div>
+          </div>
+        </aside>
+
+        <div class="board">
+          <div class="surface"><span class="label">汤面</span><p id="surface"></p></div>
+
+          <div class="facts" id="facts">
+            <div class="facts-head"><span>已确认</span></div>
+            <ul class="facts-list" id="facts-list"></ul>
+          </div>
+          <div id="log" class="log"></div>
+          <div class="chips" id="chips"></div>
+          <form id="ask-form" class="ask">
+            <input id="ask-input" autocomplete="off" placeholder="问一个只能用 是 / 不是 / 无关 回答的问题">
+            <button class="btn" type="submit">提问</button>
+          </form>
+          <div class="actions">
+            <button class="btn ghost" id="hint-btn" type="button">要一条提示</button>
+            <button class="btn ghost" id="theory-btn" type="button">说出我的推理</button>
+            <button class="btn ghost" id="reveal-btn" type="button">揭晓汤底</button>
+            <button class="btn ghost" id="back-btn" type="button">换一题</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-about" class="view">
+      <div class="about">
+        <h1>它是什么</h1>
+        <p>一个打开就能玩的“海龟汤”对局应用：挑一道题，向主持人提问，把汤底还原出来。不需要联网，也不需要注册或安装任何东西。</p>
+
+        <h2>怎么回答你的问题</h2>
+        <p>每题的关键线索都带一组关键词。你的问题命中两条以上线索关键词 → <b>是</b>（首次命中追加 <b>【关键】</b>）；只擦到一条 → <b>是又不是</b>；命中禁忌方向 → <b>不是</b>；其余 → <b>无关</b>。直接问汤底会被拒绝。</p>
+        <p>匹配是宽松的：<b>差一个字也算</b>（“最底下”认得出“最底层”），虚词会先被抹掉，问句和线索正文用词相近时也算擦到。不必逐字复述线索。</p>
+        <p>还有一层<b>方向词</b>：你还没说中关键词、但方向是对的（“他家里人是不是出事了”“是不是在找东西”），不会回你“无关”，而是 <b>是又不是</b>，并给一条方向提示。方向词只是承认“你在对的区域”，<b>不推进</b>线索进度；关键词和方向词同时到位才算 <b>是</b>。</p>
+        <p>只擦到一条线索时，不会自动塞给你提示——气泡里会出现一个 <b>「要看方向提示吗」</b> 的入口，想看才点开，不想看就继续问。</p>
+        <p>命中一条关键线索，<b>「已确认」</b>栏就落一条记录——哪几条已经站住了，一眼能看见。</p>
+        <p>四条线索全部命中后，不会直接摊牌：<b>先让你写一段自己的推理</b>，提交后和汤底并排对照，标出你提到了哪几个关键点。这是“你提到了哪几处”的对照，<b>不是对错评分</b>——怎么组织、怎么解释，还是你自己的事。</p>
+
+        <h2 id="difficulty">难度：清汤 / 红汤 / 黑汤</h2>
+        <p class="hint">点在题目卡片封面右上角的难度徽章，会直接跳到这里。</p>
+
+        <div class="tiers">
+          <div class="tier">
+            <span class="badge">清汤</span>
+            <p><b>没有尸体，没人死。</b>汤面看着离奇，解开后是一桩说得通的日常意外：误会、职业习惯、时间差、身份错位。适合新手和饭桌开局，猜完不难受。</p>
+          </div>
+          <div class="tier">
+            <span class="badge hot">红汤</span>
+            <p><b>有尸体，有死亡。</b>需要还原死因、动机和掩盖过程，常伴随暴力或血腥描写。比清汤多一层"谁做的、为什么"。</p>
+          </div>
+          <div class="tier">
+            <span class="badge dark">黑汤</span>
+            <p><b>心理恐怖、重口味、伦理边界。</b>不靠血浆，靠认知反转和持续压抑感：窥视、偏执、操控、细思极恐。猜完可能后背发凉，慎选场合。</p>
+          </div>
+        </div>
+
+        <h2>为什么这些题猜得动</h2>
+        <p>每道题的汤面里都埋着能对得上汤底的<b>痕迹</b>：一处反常的动作、一件不该在场的物品、一个说不通的时间点。汤底只解释汤面里已经露出来的东西，不会凭空冒出一个人、一段前史或一个动机。</p>
+        <p>所以你的每一条提问都有落点——先看到痕迹，再顺着痕迹问，最后把答案串起来。这也是这套题和“纯靠灵光一现”的区别。</p>
+
+        <h2>快捷键</h2>
+        <p><kbd>Enter</kbd> 提问 · <kbd>Esc</kbd> 关闭揭晓弹层</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="modal">
+    <h3>汤底</h3>
+    <p id="bottom-text"></p>
+    <div class="reveal-img" id="reveal-img"></div>
+    <div class="modal-stats" id="modal-stats"></div>
+    <button class="btn" id="close-modal" type="button">收起</button>
+  </div>
+</div>
+
+<div class="overlay" id="theory-overlay" hidden>
+  <div class="modal">
+    <h3>说出你的推理</h3>
+    
+    <textarea id="theory-text" spellcheck="false" placeholder="我认为……"></textarea>
+    <div class="modal-actions">
+      <button class="btn" id="theory-submit" type="button">提交并对照</button>
+      <button class="btn ghost" id="theory-cancel" type="button">再想想</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="compare-overlay" hidden>
+  <div class="modal wide">
+    <h3>你的推理 / 汤底</h3>
+    <div class="compare">
+      <div class="compare-col">
+        <span class="label">你的推理</span>
+        <p id="theory-echo"></p>
+      </div>
+      <div class="compare-col">
+        <span class="label">汤底</span>
+        <p id="bottom-text2"></p>
+      </div>
+    </div>
+    <div class="compare-hits" id="compare-hits"></div>
+    <div class="modal-stats" id="compare-stats"></div>
+    <button class="btn" id="close-compare" type="button">收起</button>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
